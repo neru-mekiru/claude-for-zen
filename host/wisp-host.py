@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""wisp-host — native messaging хост расширения Wisp. Его запускает сам Zen (runtime.connectNative("wisp")),
+живёт, пока открыт браузер. Слушает unix-сокет $XDG_RUNTIME_DIR/wisp/zen.sock: MCP-серверы (wisp-mcp.py,
+по одному на сессию Claude) пишут туда запрос строкой JSON {tool, args}, хост пересылает его расширению
+и возвращает ответ той же строкой. Без зависимостей.
+"""
+import itertools
+import json
+import os
+import socket
+import struct
+import sys
+import threading
+
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "wisp")
+SOCK = os.path.join(RUN, "zen.sock")
+IN, OUT = sys.stdin.buffer, sys.stdout.buffer
+lock = threading.Lock()
+waiting = {}                 # id -> (Event, [ответ])
+ids = itertools.count(1)
+state = {"version": None}
+
+
+def log(*a):
+    print("wisp-host:", *a, file=sys.stderr, flush=True)
+
+
+def send_ext(obj):
+    b = json.dumps(obj, ensure_ascii=False).encode()
+    with lock:
+        OUT.write(struct.pack("<I", len(b)) + b)
+        OUT.flush()
+
+
+def read_ext():
+    while True:
+        h = IN.read(4)
+        if len(h) < 4:
+            return
+        n = struct.unpack("<I", h)[0]
+        msg = json.loads(IN.read(n))
+        if msg.get("hello"):
+            state["version"] = msg.get("version")
+            log("расширение на связи, версия", state["version"])
+            continue
+        w = waiting.pop(msg.get("id"), None)
+        if w:
+            w[1].append(msg)
+            w[0].set()
+
+
+def serve(conn):
+    with conn:
+        f = conn.makefile("rwb")
+        for line in f:
+            try:
+                req = json.loads(line)
+                i = next(ids)
+                ev, box = threading.Event(), []
+                waiting[i] = (ev, box)
+                send_ext({"id": i, "tool": req.get("tool"), "args": req.get("args") or {}})
+                if ev.wait(req.get("timeout", 90)):
+                    res = box[0]
+                else:
+                    waiting.pop(i, None)
+                    res = {"error": "расширение не ответило вовремя"}
+            except Exception as e:  # noqa: BLE001
+                res = {"error": f"хост: {e}"}
+            f.write((json.dumps(res, ensure_ascii=False) + "\n").encode())
+            f.flush()
+
+
+def main():
+    os.makedirs(RUN, mode=0o700, exist_ok=True)
+    try:
+        os.unlink(SOCK)
+    except FileNotFoundError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(SOCK)
+    os.chmod(SOCK, 0o600)
+    ino = os.stat(SOCK).st_ino
+    srv.listen(8)
+    log("слушаю", SOCK)
+
+    def accept():
+        while True:
+            c, _ = srv.accept()
+            threading.Thread(target=serve, args=(c,), daemon=True).start()
+
+    threading.Thread(target=accept, daemon=True).start()
+    try:
+        read_ext()           # stdin закрылся — Zen закрылся или выключил расширение
+    finally:
+        try:
+            if os.stat(SOCK).st_ino == ino:      # сокет не перехвачен вторым хостом
+                os.unlink(SOCK)
+        except OSError:
+            pass
+        log("выход")
+
+
+if __name__ == "__main__":
+    main()

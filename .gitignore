@@ -1,0 +1,18 @@
+# общее
+node_modules/
+dist/
+build/
+.gradle/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pem
+*.key
+*.bak
+*.bak-*
+.DS_Store
