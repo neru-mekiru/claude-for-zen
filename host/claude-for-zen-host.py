@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""claude-for-zen-host — native messaging хост расширения Claude for Zen (бывш. Wisp). Его запускает сам Zen (runtime.connectNative("claude_for_zen")),
-живёт, пока открыт браузер. Слушает unix-сокет $XDG_RUNTIME_DIR/claude-for-zen/zen.sock: MCP-серверы (claude-for-zen-mcp.py,
-по одному на сессию Claude) пишут туда запрос строкой JSON {tool, args}, хост пересылает его расширению
-и возвращает ответ той же строкой. Без зависимостей.
+"""claude-for-zen-host — native messaging host for the Claude for Zen extension. Zen starts it itself (runtime.connectNative("claude_for_zen"))
+and it lives while the browser is open. Listens on the unix socket $XDG_RUNTIME_DIR/claude-for-zen/zen.sock: MCP servers (claude-for-zen-mcp.py,
+one per Claude session) write a request there as a JSON line {tool, args}; the host forwards it to the extension
+and returns the reply as a single line. No dependencies.
 """
 import itertools
 import json
@@ -16,7 +16,7 @@ RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 SOCK = os.path.join(RUN, "zen.sock")
 IN, OUT = sys.stdin.buffer, sys.stdout.buffer
 lock = threading.Lock()
-waiting = {}                 # id -> (Event, [ответ])
+waiting = {}                 # id -> (Event, [reply])
 ids = itertools.count(1)
 state = {"version": None}
 
@@ -41,7 +41,7 @@ def read_ext():
         msg = json.loads(IN.read(n))
         if msg.get("hello"):
             state["version"] = msg.get("version")
-            log("расширение на связи, версия", state["version"])
+            log("extension connected, version", state["version"])
             continue
         w = waiting.pop(msg.get("id"), None)
         if w:
@@ -63,9 +63,9 @@ def serve(conn):
                     res = box[0]
                 else:
                     waiting.pop(i, None)
-                    res = {"error": "расширение не ответило вовремя"}
+                    res = {"error": "the extension did not reply in time"}
             except Exception as e:  # noqa: BLE001
-                res = {"error": f"хост: {e}"}
+                res = {"error": f"host: {e}"}
             f.write((json.dumps(res, ensure_ascii=False) + "\n").encode())
             f.flush()
 
@@ -81,7 +81,7 @@ def main():
     os.chmod(SOCK, 0o600)
     ino = os.stat(SOCK).st_ino
     srv.listen(8)
-    log("слушаю", SOCK)
+    log("listening on", SOCK)
 
     def accept():
         while True:
@@ -90,14 +90,14 @@ def main():
 
     threading.Thread(target=accept, daemon=True).start()
     try:
-        read_ext()           # stdin закрылся — Zen закрылся или выключил расширение
+        read_ext()           # stdin closed — Zen quit or disabled the extension
     finally:
         try:
-            if os.stat(SOCK).st_ino == ino:      # сокет не перехвачен вторым хостом
+            if os.stat(SOCK).st_ino == ino:      # the socket wasn't taken over by a second host
                 os.unlink(SOCK)
         except OSError:
             pass
-        log("выход")
+        log("exit")
 
 
 if __name__ == "__main__":

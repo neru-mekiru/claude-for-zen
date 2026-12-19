@@ -1,30 +1,30 @@
-// overlay.js — видимый слой Claude поверх страницы: своя стрелка (та же, что у MCP «hand» / AgentCursors.qml),
-// плашка «Claude · действие», волна клика, подсветка элемента, пилюля «думаю…» с мыслью, набор текста.
-// Настоящий курсор и фокус пользователя не трогаются: слой — pointer-events: none, в закрытом shadow root.
-// Всё движение — transform/opacity через Web Animations (композитор), без on/off-скачков.
-// Три стиля на выбор: hand | expressive | glow (window.__cfzStyle или setStyle()).
+// overlay.js — Claude's visible layer over the page: its own arrow (the same one as the "hand" MCP / AgentCursors.qml),
+// a "Claude · action" label, click ripple, element highlight, a "thinking…" pill with the thought, typing.
+// The user's real cursor and focus are untouched: the layer is pointer-events: none, in a closed shadow root.
+// All motion is transform/opacity via Web Animations (compositor), no on/off jumps.
+// Three styles: hand | expressive | glow (window.__cfzStyle or setStyle()).
 (() => {
   if (window.__cfzOverlay) return;
 
   const TINT = "#c4633f";
   const EMPH = "cubic-bezier(0.2, 0, 0, 1)";          // M3 emphasized
   const STD = "cubic-bezier(0.4, 0, 0.2, 1)";         // M3 standard
-  const INOUT = "cubic-bezier(0.65, 0, 0.35, 1)";     // InOutCubic, как в AgentCursors.qml
-  const SPRING = "cubic-bezier(0.34, 1.45, 0.64, 1)"; // пружина с перелётом (expressive spatial)
+  const INOUT = "cubic-bezier(0.65, 0, 0.35, 1)";     // InOutCubic, as in AgentCursors.qml
+  const SPRING = "cubic-bezier(0.34, 1.45, 0.64, 1)"; // spring with overshoot (expressive spatial)
   const CURSOR = (typeof browser !== "undefined" && browser.runtime?.getURL)
     ? browser.runtime.getURL("icons/cursor-claude.png")
     : (window.__cfzCursorUrl || "icons/cursor-claude.png");
 
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const live = () => !document.hidden && !reduced();     // в фоновой вкладке анимации не крутятся — сразу к итогу
+  const live = () => !document.hidden && !reduced();     // animations don't run in a background tab — jump to the end state
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // ---------- фигуры M3 (полярные: круг, «печенье», «солнце») ----------
+  // ---------- M3 shapes (polar: circle, "cookie", "sunny") ----------
   function shapePath(n, a, rot = 0, R = 50, cx = 50, cy = 50, pts = 144) {
     let d = "";
     for (let i = 0; i <= pts; i++) {
       const t = (i / pts) * Math.PI * 2;
-      // мягкие лепестки: косинус, подтянутый к плато — ближе к Cookie/SoftBurst, чем чистая синусоида
+      // soft petals: a cosine pulled towards a plateau — closer to Cookie/SoftBurst than a pure sine
       const c = Math.cos(n * (t + rot));
       const r = R * (1 - a + a * Math.sign(c) * Math.pow(Math.abs(c), 0.7));
       d += (i ? "L" : "M") + (cx + r * Math.cos(t)).toFixed(2) + " " + (cy + r * Math.sin(t)).toFixed(2);
@@ -89,7 +89,7 @@
   class Overlay {
     constructor() {
       this.style = window.__cfzStyle || "hand";
-      this.pos = null;                 // где стрелка (координаты окна)
+      this.pos = null;                 // arrow position (viewport coordinates)
       this.shown = false;
       this.idleT = 0;
       this.thinkT = 0;
@@ -127,14 +127,14 @@
         : `<svg viewBox="0 0 100 100"><path fill="#ffb59c" d="${shapePath(7, 0, 0)}"/></svg>`;
     }
 
-    // ---------- стрелка ----------
+    // ---------- arrow ----------
     async moveTo(x, y, opts = {}) {
       this.mount();
       clearTimeout(this.idleT);
       this.idleT = setTimeout(() => this.fade(), 8000);
       const to = `translate(${x}px, ${y}px)`;
       if (!this.shown || !this.pos || !live()) {
-        // первый выход — прямо у цели, с «печатью» масштаба
+        // first appearance — right at the target, with a scale "stamp"
         this.ghost.getAnimations().forEach((a) => a.cancel());
         this.ghost.style.transform = to;
         this.ghost.style.opacity = "1";
@@ -176,13 +176,13 @@
       if (this.style === "glow") this.thinking(null);
     }
 
-    // ---------- клик ----------
+    // ---------- click ----------
     click(x, y, kind = "click") {
       this.mount();
       if (!live()) return;
       const n = kind === "double" ? 2 : kind === "triple" ? 3 : 1;
       for (let i = 0; i < n; i++) setTimeout(() => this.wave(x, y, kind), i * 110);
-      // сама стрелка «нажимает»: короткое сжатие
+      // the arrow itself "presses": a short squeeze
       const t = this.ghost.style.transform;
       this.ghost.animate([{ transform: t }, { transform: t + " scale(.86)" }, { transform: t }],
         { duration: 220, easing: STD });
@@ -203,7 +203,7 @@
         anim = el.animate([{ transform: at + " scale(.15)", opacity: 1 }, { transform: at + " scale(1.5)", opacity: 0 }],
           { duration: 560, easing: EMPH });
       } else {
-        // expressive: залитая фигура морфит круг → «печенье/солнце», поворачивается и тает
+        // expressive: a filled shape morphs circle → cookie/sunny, rotates and fades
         el.className = "fx burst";
         el.innerHTML = `<svg viewBox="0 0 100 100" width="44" height="44"><path fill="${TINT}"/></svg>`;
         const p = el.querySelector("path");
@@ -222,7 +222,7 @@
       anim.finished.catch(() => {}).then(() => el.remove());
     }
 
-    // ---------- подсветка элемента ----------
+    // ---------- element highlight ----------
     highlight(rect, ms = 900) {
       this.mount();
       clearTimeout(this.hlT);
@@ -249,7 +249,7 @@
       if (live()) this.hl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: STD });
     }
 
-    // ---------- «думаю…» ----------
+    // ---------- "thinking…" ----------
     thinking(text, ms = 0) {
       this.mount();
       clearTimeout(this.thinkT);
@@ -264,7 +264,7 @@
       }
       const html = `<span class="who">Claude</span>${esc(text)}`;
       if (on && live()) {
-        // смена мысли — мягкий кросс-фейд текста, пилюля плавно меняет ширину
+        // new thought — soft text cross-fade, the pill eases to its new width
         const before = this.think.getBoundingClientRect();
         this.txt.innerHTML = html;
         const after = this.think.getBoundingClientRect();
@@ -293,14 +293,14 @@
       return `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
     }
 
-    placeNear(dur = 0) {           // в стиле glow мысль едет за стрелкой
+    placeNear(dur = 0) {           // in the glow style the thought follows the arrow
       if (this.style !== "glow" || this.think.style.opacity !== "1") return;
       const from = this.think.style.transform;
       this.think.style.transform = this.thinkBase();
       if (dur && live()) this.think.animate([{ transform: from }, { transform: this.think.style.transform }], { duration: dur, easing: STD });
     }
 
-    spinLoader() {                 // M3 LoadingIndicator: залитая фигура перетекает 7→9→4→8→5 лепестков через круг
+    spinLoader() {                 // M3 LoadingIndicator: a filled shape flows 7→9→4→8→5 petals through a circle
       cancelAnimationFrame(this.loaderRaf);
       const p = this.lead.querySelector("path");
       if (!p) return;
@@ -319,8 +319,8 @@
     }
 
 
-    // ---------- растр-волна (как AgentCursors.qml / halftone.frag): точки под 45°, кольцо от origin ----------
-    // kind: look (снимок), read (чтение), press (элемент). rect — в координатах окна.
+    // ---------- halftone wave (as AgentCursors.qml / halftone.frag): dots at 45°, a ring from origin ----------
+    // kind: look (screenshot), read (reading), press (element). rect is in viewport coordinates.
     halftone(rect, kind = "read", origin = null) {
       this.mount();
       if (!live() || !rect || rect.width < 2 || rect.height < 2) return;
@@ -343,9 +343,9 @@
       const reach = far + tail * 2.5;
       const D = kind === "look" ? 1400 : kind === "read" ? 1200 : 750;
       const corner = big ? 18 : Math.min(14, H / 2);
-      const col = TINT;                                  // на светлых страницах осветлённый растр теряется — сам цвет Claude
+      const col = TINT;                                  // a lightened halftone gets lost on light pages — use the plain Claude colour
       const alpha = kind === "look" ? 0.75 : kind === "read" ? 0.65 : 0.85;
-      // центры точек сетки под 45°
+      // dot centres of the 45° grid
       const s = Math.SQRT1_2, pts = [];
       const R = Math.hypot(W, H);
       for (let u = -R; u < R; u += cell) for (let v = -R; v < R; v += cell) {
@@ -378,7 +378,7 @@
       requestAnimationFrame(frame);
     }
 
-    // ---------- JS: код печатается кареткой, потом результат ----------
+    // ---------- JS: the code is typed out with a caret, then the result ----------
     async codeStart(code) {
       this.mount();
       if (!this.code) {
@@ -399,7 +399,7 @@
       if (live() && !on) this.code.animate([{ opacity: 0, transform: "translateX(-50%) translateY(12px) scale(.94)" },
         { opacity: 1, transform: "translateX(-50%)" }], { duration: 320, easing: EMPH });
       if (!live()) { t.textContent = show; return; }
-      // весь код — не дольше ~0.7 с: выполнение ждёт печать, чтобы было видно, что запускается
+      // the whole code within ~0.7 s: execution waits for the typing so you can see what runs
       const step = Math.max(1, Math.ceil(show.length / 40));
       for (let i = 0; i < show.length; i += step) { t.textContent = show.slice(0, i + step); await sleep(16); }
       car.classList.add("blink");
@@ -421,7 +421,7 @@
       }, ms);
     }
 
-    // ---------- значение в поле: каретка цвета Claude едет и оставляет текст ----------
+    // ---------- field value: a Claude-coloured caret slides and leaves the text behind ----------
     async fieldType(rect, text) {
       this.mount();
       if (!live() || !rect || rect.width < 8) return;
@@ -441,7 +441,7 @@
       f.remove();
     }
 
-    // ---------- снимок без слоя ----------
+    // ---------- screenshot without the overlay ----------
     async hideForCapture(on) {
       if (!this.root) return;
       this.root.classList.toggle("capture", on);

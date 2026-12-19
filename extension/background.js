@@ -1,13 +1,13 @@
-// background.js — мост: native messaging ⇄ вкладки Zen. Запросы приходят от claude-for-zen-host.py (его запускает сам Zen),
-// тот принимает их от MCP-сервера claude-for-zen-mcp.py через unix-сокет. Ответ: {id, result} или {id, error}, картинки — base64.
+// background.js — bridge: native messaging ⇄ Zen tabs. Requests come from claude-for-zen-host.py (started by Zen itself),
+// which receives them from the claude-for-zen-mcp.py MCP server over a unix socket. Reply: {id, result} or {id, error}, images as base64.
 "use strict";
 
 const HOST = "claude_for_zen";
 let port = null;
 let retry = 1000;
-let current = null;                       // вкладка, в которой Claude работает сейчас
-const mine = new Set();                   // вкладки, которые открыл Claude
-const shot = new Map();                   // tabId → {k: css px на пиксель снимка, w, h}
+let current = null;                       // the tab Claude is working in right now
+const mine = new Set();                   // tabs Claude opened
+const shot = new Map();                   // tabId → {k: css px per screenshot pixel, w, h}
 let style = "hand";
 let thoughtT = 0;
 
@@ -22,7 +22,7 @@ function connect() {
   }
   port.onMessage.addListener(onRequest);
   port.onDisconnect.addListener((p) => {
-    console.warn("claude-for-zen: host отключился", p.error || browser.runtime.lastError);
+    console.warn("claude-for-zen: host disconnected", p.error || browser.runtime.lastError);
     port = null;
     badge(false);
     setTimeout(connect, (retry = Math.min(retry * 2, 30000)));
@@ -33,7 +33,7 @@ function connect() {
 }
 
 function badge(on) {
-  browser.browserAction.setTitle({ title: on ? "Claude for Zen: подключён" : "Claude for Zen: нет связи с хостом" });
+  browser.browserAction.setTitle({ title: on ? "Claude for Zen: connected" : "Claude for Zen: no connection to the host" });
   browser.browserAction.setBadgeText({ text: on ? "" : "!" });
   browser.browserAction.setBadgeBackgroundColor({ color: "#c4633f" });
 }
@@ -46,18 +46,18 @@ async function onRequest(msg) {
   } catch (e) {
     out = { id: msg.id, error: String(e?.message || e) };
   }
-  try { port?.postMessage(out); } catch (e) { console.warn("claude-for-zen: ответ не ушёл", e); }
+  try { port?.postMessage(out); } catch (e) { console.warn("claude-for-zen: failed to send reply", e); }
 }
 
-// ---------------- вкладки ----------------
+// ---------------- tabs ----------------
 async function tabOf(args) {
   let id = args.tabId != null ? Number(args.tabId) : current;
   let tab = null;
   if (id != null) tab = await browser.tabs.get(id).catch(() => null);
   if (!tab) {
-    if (args.tabId != null) throw new Error(`нет вкладки ${args.tabId} — см. tabs_context`);
+    if (args.tabId != null) throw new Error(`no tab ${args.tabId} — see tabs_context`);
     [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
-    if (!tab) throw new Error("нет открытых вкладок");
+    if (!tab) throw new Error("no open tabs");
   }
   current = tab.id;
   return tab;
@@ -66,18 +66,18 @@ async function tabOf(args) {
 const restricted = (url) => !/^(https?|file):/.test(url || "") || /^https:\/\/(addons\.mozilla\.org|accounts-static\.cdn\.mozilla\.net)\//.test(url);
 
 async function toPage(tab, action, args = {}) {
-  if (restricted(tab.url)) throw new Error(`страница ${tab.url} закрыта для расширений (about:, addons.mozilla.org…) — откройте обычный сайт`);
+  if (restricted(tab.url)) throw new Error(`${tab.url} is off-limits to extensions (about:, addons.mozilla.org…) — open a regular site`);
   const msg = { cfz: 1, action, args, style };
   let r;
   try {
     r = await browser.tabs.sendMessage(tab.id, msg, { frameId: 0 });
   } catch (e) {
-    // вкладка открыта до установки расширения — подложить скрипты
+    // the tab was opened before the extension was installed — inject the scripts
     await browser.tabs.executeScript(tab.id, { file: "overlay.js", runAt: "document_idle" });
     await browser.tabs.executeScript(tab.id, { file: "content.js", runAt: "document_idle" });
     r = await browser.tabs.sendMessage(tab.id, msg, { frameId: 0 });
   }
-  if (!r) throw new Error("страница не ответила");
+  if (!r) throw new Error("the page did not respond");
   if (r.error) throw new Error(r.error);
   return r.result;
 }
@@ -95,20 +95,22 @@ function waitLoad(tabId, ms = 20000) {
 
 const fixUrl = (u) => /^[a-z][\w+.-]*:/i.test(u) ? u : "https://" + u;
 
+// External tooling parses this exact text ("window N (focused)", "  [id] <title> — <url>  (<marks>)"):
+// change the parser before changing the format.
 async function tabsContext() {
   const wins = await browser.windows.getAll({ populate: true, windowTypes: ["normal"] });
   const lines = [];
   for (const w of wins) {
-    lines.push(`окно ${w.id}${w.focused ? " (в фокусе)" : ""}${w.incognito ? " приватное" : ""}`);
+    lines.push(`window ${w.id}${w.focused ? " (focused)" : ""}${w.incognito ? " private" : ""}`);
     for (const t of w.tabs) {
-      const marks = [t.active && "активная", mine.has(t.id) && "открыл Claude", t.id === current && "← текущая у Claude", t.pinned && "закреплена"].filter(Boolean);
-      lines.push(`  [${t.id}] ${t.title?.slice(0, 80) || "(без названия)"} — ${t.url}${marks.length ? "  (" + marks.join(", ") + ")" : ""}`);
+      const marks = [t.active && "active", mine.has(t.id) && "opened by Claude", t.id === current && "← Claude's current", t.pinned && "pinned"].filter(Boolean);
+      lines.push(`  [${t.id}] ${t.title?.slice(0, 80) || "(untitled)"} — ${t.url}${marks.length ? "  (" + marks.join(", ") + ")" : ""}`);
     }
   }
-  return lines.join("\n") + `\n\nКлик/ввод/снимок без tabId — во вкладке ${current ?? "активной"}. Новую вкладку лучше открыть через tabs_create: она откроется в фоне и не помешает пользователю.`;
+  return lines.join("\n") + `\n\nClicks/typing/screenshots without tabId go to tab ${current ?? "active"}. Prefer tabs_create for a new tab: it opens in the background and won't disturb the user.`;
 }
 
-// ---------------- снимок ----------------
+// ---------------- screenshot ----------------
 async function capture(tab, region) {
   let vp = null;
   const can = !restricted(tab.url);
@@ -124,7 +126,7 @@ async function capture(tab, region) {
       const data = await browser.tabs.captureTab(tab.id, { format: "png", rect, scale });
       return { data, w: Math.round(rect.width * scale), h: Math.round(rect.height * scale), k: 1 / scale };
     }
-    // кадр в css-пикселях окна, крупные экраны ужимаем до 1568 по длинной стороне
+    // frame in viewport css pixels; large screens are scaled down to 1568 on the long side
     const fit = Math.min(1, 1568 / Math.max(W, H));
     const data = await browser.tabs.captureTab(tab.id, { format: "png", scale: fit });
     const s = { k: 1 / fit, w: Math.round(W * fit), h: Math.round(H * fit) };
@@ -150,7 +152,7 @@ async function think(tab, text) {
   thoughtT = setTimeout(() => toPage(tab, "thinking", { text: null }).catch(() => {}), 9000);
 }
 
-// ---------------- инструменты ----------------
+// ---------------- tools ----------------
 async function run(tool, a) {
   switch (tool) {
     case "ping": return { text: "pong" };
@@ -160,18 +162,18 @@ async function run(tool, a) {
       mine.add(t.id); current = t.id;
       if (a.url) await waitLoad(t.id);
       const t2 = await browser.tabs.get(t.id);
-      return { text: `открыл вкладку [${t.id}] ${t2.title || ""} — ${t2.url}${a.foreground ? "" : " (в фоне)"}` };
+      return { text: `opened tab [${t.id}] ${t2.title || ""} — ${t2.url}${a.foreground ? "" : " (in background)"}` };
     }
     case "tabs_close": {
       const tab = await tabOf(a);
       await browser.tabs.remove(tab.id);
       mine.delete(tab.id); if (current === tab.id) current = null;
-      return { text: `закрыл [${tab.id}]` };
+      return { text: `closed [${tab.id}]` };
     }
     case "tabs_select": {
       const tab = await tabOf(a);
       await browser.tabs.update(tab.id, { active: true });
-      return { text: `вкладка [${tab.id}] теперь на переднем плане` };
+      return { text: `tab [${tab.id}] is now in the foreground` };
     }
     case "navigate": {
       const tab = await tabOf(a);
@@ -197,7 +199,7 @@ async function run(tool, a) {
     }
     case "set_style": {
       style = a.name; await browser.storage.local.set({ style });
-      return { text: `стиль оверлея: ${style}` };
+      return { text: `overlay style: ${style}` };
     }
     case "computer": {
       const tab = await tabOf(a);
@@ -205,25 +207,25 @@ async function run(tool, a) {
       const act = a.action;
       if (act === "screenshot") {
         const s = await capture(tab);
-        return { text: `снимок ${s.w}×${s.h} — вкладка [${tab.id}] ${tab.title}. Координаты кликов — в пикселях этого снимка.`, images: [img(s.data)] };
+        return { text: `screenshot ${s.w}×${s.h} — tab [${tab.id}] ${tab.title}. Click coordinates are in pixels of this screenshot.`, images: [img(s.data)] };
       }
       if (act === "zoom") {
-        if (!a.region) throw new Error("zoom: нужен region [x0, y0, x1, y1] в пикселях снимка");
+        if (!a.region) throw new Error("zoom: region [x0, y0, x1, y1] in screenshot pixels is required");
         const s = await capture(tab, a.region);
-        return { text: `увеличено ${a.region.join(",")} → ${s.w}×${s.h} (только для чтения; клики — в координатах обычного снимка)`, images: [img(s.data)] };
+        return { text: `zoomed ${a.region.join(",")} → ${s.w}×${s.h} (view only; clicks use regular screenshot coordinates)`, images: [img(s.data)] };
       }
-      if (act === "wait") { await new Promise((r) => setTimeout(r, Math.min(10, a.duration || 1) * 1000)); return { text: "подождал" }; }
+      if (act === "wait") { await new Promise((r) => setTimeout(r, Math.min(10, a.duration || 1) * 1000)); return { text: "waited" }; }
       const pa = { ...a, coordinate: toCss(tab, a.coordinate), start_coordinate: toCss(tab, a.start_coordinate) };
       const r = await toPage(tab, act, pa);
-      // клик мог увести на другую страницу — дождаться
+      // the click may have navigated away — wait for the load
       if (["left_click", "double_click", "key"].includes(act)) {
         await new Promise((res) => setTimeout(res, 120));
         const t2 = await browser.tabs.get(tab.id);
-        if (t2.status === "loading") { await waitLoad(tab.id, 15000); const t3 = await browser.tabs.get(tab.id); return { text: `${r}\n→ открылась ${t3.title} — ${t3.url}` }; }
+        if (t2.status === "loading") { await waitLoad(tab.id, 15000); const t3 = await browser.tabs.get(tab.id); return { text: `${r}\n→ opened ${t3.title} — ${t3.url}` }; }
       }
       return { text: String(r) };
     }
-    default: throw new Error("неизвестный инструмент " + tool);
+    default: throw new Error("unknown tool " + tool);
   }
 }
 

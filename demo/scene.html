@@ -16,10 +16,10 @@ button{font:inherit;font-weight:600;padding:12px 20px;border-radius:24px;border:
 body.dark{background:#1b1715;color:#eee}
 body.dark .bar,body.dark input,body.dark .res div{background:#2a2421;color:#eee}
 </style></head><body>
-<div class=bar><div class=logo></div><b>Поиск рецептов</b></div>
-<div class=wrap><h1>Что приготовить?</h1>
-<div class=row><input id=q placeholder="блюдо или продукт"><button id=go>Найти</button></div>
-<div class=res id=res><div>Шакшука с фетой — 25 мин</div><div>Паста с томатами — 20 мин</div><div>Суп с чечевицей — 40 мин</div></div></div>
+<div class=bar><div class=logo></div><b>Recipe search</b></div>
+<div class=wrap><h1>What should I cook?</h1>
+<div class=row><input id=q placeholder="dish or ingredient"><button id=go>Search</button></div>
+<div class=res id=res><div>Shakshuka with feta — 25 min</div><div>Tomato pasta — 20 min</div><div>Lentil soup — 40 min</div></div></div>
 <script>
 const P=new URLSearchParams(location.search); window.__cfzStyle=P.get('style')||'expressive'; window.__cfzCursorUrl='../extension/icons/cursor-claude.png';
 if(P.get('dark'))document.body.classList.add('dark');
@@ -31,15 +31,15 @@ const c=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r
 async function loop(){
   for(;;){
     q.value='';res.classList.remove('on');
-    ov.thinking('Ищу на странице поле поиска');
+    ov.thinking('Looking for the search field');
     await S(1400);
     let [x,y,r]=c(q); x=r.left+40;
     ov.highlight(r,1100); await ov.moveTo(x,y); ov.verb('click'); ov.click(x,y); q.focus(); await S(500);
-    ov.thinking('Ввожу «шакшука»'); ov.verb('typing',0); ov.highlight(r,0);
-    for(const ch of 'шакшука'){q.value+=ch;await S(70);} ov.verb(null); ov.unhighlight(); await S(400);
-    ov.thinking('Нажимаю «Найти»'); [x,y,r]=c(go); ov.highlight(r,1000); await ov.moveTo(x,y); ov.verb('click'); ov.click(x,y);
+    ov.thinking('Typing "shakshuka"'); ov.verb('typing',0); ov.highlight(r,0);
+    for(const ch of 'shakshuka'){q.value+=ch;await S(70);} ov.verb(null); ov.unhighlight(); await S(400);
+    ov.thinking('Clicking "Search"'); [x,y,r]=c(go); ov.highlight(r,1000); await ov.moveTo(x,y); ov.verb('click'); ov.click(x,y);
     await S(300); res.classList.add('on'); await S(900);
-    ov.thinking('Нашёл три рецепта, читаю первый'); [x,y,r]=c(res.firstElementChild); ov.highlight(r,1400); await ov.moveTo(r.left+60,y);
+    ov.thinking('Found three recipes, reading the first one'); [x,y,r]=c(res.firstElementChild); ov.highlight(r,1400); await ov.moveTo(r.left+60,y);
     await S(2200); ov.thinking(null); await S(1600);
   }
 }

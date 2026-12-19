@@ -1,5 +1,5 @@
-// content.js — руки Claude внутри страницы: дерево доступности с ref, поиск, текст, клики/ввод/клавиши/прокрутка,
-// заполнение форм и JS. События синтетические (isTrusted=false): настоящий курсор и фокус окна пользователя не трогаются.
+// content.js — Claude's hands inside the page: accessibility tree with refs, search, text, clicks/typing/keys/scrolling,
+// form filling and JS. Events are synthetic (isTrusted=false): the user's real cursor and window focus are untouched.
 (() => {
   if (window.__cfzContent) return;
   window.__cfzContent = true;
@@ -19,11 +19,11 @@
   }
   function getRef(r) {
     const el = byRef.get(r)?.deref();
-    if (!el || !el.isConnected) throw new Error(`${r} нет на странице (страница сменилась?) — сначала read_page или find`);
+    if (!el || !el.isConnected) throw new Error(`${r} is not on the page (did the page change?) — run read_page or find first`);
     return el;
   }
 
-  // ---------------- роли и имена ----------------
+  // ---------------- roles and names ----------------
   const INTERACTIVE_ROLES = new Set(["button", "link", "checkbox", "radio", "switch", "textbox", "searchbox", "combobox",
     "listbox", "option", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "slider", "spinbutton", "treeitem", "gridcell"]);
   const LANDMARK = { nav: "navigation", main: "main", aside: "complementary", form: "form", dialog: "dialog",
@@ -91,7 +91,7 @@
     if (t === "summary" || (t === "a" && el.hasAttribute("href"))) return true;
     if (el.hasAttribute("onclick") || (el.tabIndex >= 0 && el.hasAttribute("tabindex"))) return true;
     if (el.isContentEditable && role === "textbox") return true;
-    // div-кнопки: курсор-рука, которой нет у родителя
+    // div buttons: a pointer cursor the parent doesn't have
     if (!role && t !== "html" && t !== "body") {
       const c = getComputedStyle(el).cursor;
       if (c === "pointer" && el.parentElement && getComputedStyle(el.parentElement).cursor !== "pointer") return true;
@@ -154,7 +154,7 @@
         }
       }
       if (["input", "textarea", "select", "img", "svg", "iframe", "video", "audio"].includes(t)) return;
-      // текст прямо в этом элементе (режим all)
+      // text directly inside this element (filter=all)
       if (!onlyI && !(shown && ["button", "link", "heading", "option", "tab", "menuitem", "checkbox", "radio", "label", "cell",
         "columnheader", "listitem", "term", "legend", "treeitem", "switch", "summary"].includes(role))) {
         for (const n of el.childNodes) {
@@ -169,25 +169,25 @@
     const start = ref_id ? getRef(ref_id) : (document.body || document.documentElement);
     walk(start, 0, 0);
     let out = lines.join("\n");
-    if (cut) out += `\n… обрезано на ${max_chars} символов: сузьте через ref_id или filter=interactive`;
-    return `${document.title} — ${location.href}\nокно ${innerWidth}×${innerHeight}, прокрутка ${Math.round(scrollY)}/${Math.max(0, document.documentElement.scrollHeight - innerHeight)}\n${out || "(пусто)"}`;
+    if (cut) out += `\n… truncated at ${max_chars} chars: narrow it with ref_id or filter=interactive`;
+    return `${document.title} — ${location.href}\nviewport ${innerWidth}×${innerHeight}, scroll ${Math.round(scrollY)}/${Math.max(0, document.documentElement.scrollHeight - innerHeight)}\n${out || "(empty)"}`;
   }
 
   function find({ query }) {
     const q = String(query || "").toLowerCase();
     const all = readPage({ filter: "all", max_chars: 2e6 }).split("\n").slice(2);
     const hits = all.filter((l) => l.toLowerCase().includes(q) && /\[ref_\d+\]/.test(l)).map((l) => l.trim()).slice(0, 20);
-    return hits.length ? hits.join("\n") : `ничего не нашлось по «${query}»`;
+    return hits.length ? hits.join("\n") : `nothing found for "${query}"`;
   }
 
   function pageText({ max_chars = 50000 } = {}) {
     const main = document.querySelector("article, main, [role=main]");
     const el = main && main.innerText.trim().length > 200 ? main : document.body;
     const s = (el?.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
-    return `${document.title} — ${location.href}\n\n` + (s.length > max_chars ? s.slice(0, max_chars) + "\n… обрезано" : s);
+    return `${document.title} — ${location.href}\n\n` + (s.length > max_chars ? s.slice(0, max_chars) + "\n… truncated" : s);
   }
 
-  // ---------------- точка, элемент ----------------
+  // ---------------- point, element ----------------
   function deepAt(x, y) {
     let el = document.elementFromPoint(x, y);
     while (el?.shadowRoot) {
@@ -209,10 +209,10 @@
       const r = el.getBoundingClientRect();
       return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, rect: r };
     }
-    if (!a.coordinate) throw new Error("нужен coordinate [x, y] или ref");
+    if (!a.coordinate) throw new Error("coordinate [x, y] or ref is required");
     const [x, y] = a.coordinate.map(Number);
     const el = deepAt(x, y);
-    if (!el) throw new Error(`в точке (${x}, ${y}) ничего нет — вне окна?`);
+    if (!el) throw new Error(`nothing at (${x}, ${y}) — outside the viewport?`);
     return { el, x, y, rect: el.getBoundingClientRect() };
   }
 
@@ -265,7 +265,7 @@
       mouse(el, "mouseup", x, y, { ...m, button: btn, detail: i });
       if (btn === 2) mouse(el, "contextmenu", x, y, { ...m, button: 2, detail: 1 });
       else {
-        // синтетический click тоже запускает действие по умолчанию (ссылка, чекбокс, submit)
+        // a synthetic click still triggers the default action (link, checkbox, submit)
         mouse(el, "click", x, y, { ...m, detail: i });
       }
       if (i === 2) mouse(el, "dblclick", x, y, { ...m, detail: 2 });
@@ -276,7 +276,7 @@
       if (f?.select) f.select();
       else { const s = getSelection(); const r = document.createRange(); r.selectNodeContents(el.closest("p,li,td,div") || el); s.removeAllRanges(); s.addRange(r); }
     }
-    return `${kind} по ${describe(el)} в (${Math.round(x)}, ${Math.round(y)})`;
+    return `${kind} on ${describe(el)} at (${Math.round(x)}, ${Math.round(y)})`;
   }
 
   async function hover(a) {
@@ -284,10 +284,10 @@
     await approach(t, "hover");
     const { el, x, y } = t;
     for (const ty of ["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove"]) mouse(el, ty, x, y, { bubbles: !ty.endsWith("enter") });
-    return `навёл на ${describe(el)}`;
+    return `hovered ${describe(el)}`;
   }
 
-  // ---------------- ввод ----------------
+  // ---------------- typing ----------------
   function editable() {
     let el = document.activeElement;
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
@@ -298,7 +298,7 @@
 
   function insert(el, s) {
     if (document.execCommand("insertText", false, s)) return true;
-    // запасной путь (React и др. слушают input): нативный сеттер + input
+    // fallback (React and others listen to input): native setter + input event
     if ("value" in el) {
       const proto = el.localName === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const set = Object.getOwnPropertyDescriptor(proto, "value").set;
@@ -322,7 +322,7 @@
     if (ov.pos) ov.verb("typing", 0);
     const r = el.getBoundingClientRect?.();
     if (r && el !== document.body) ov.highlight(r, 0);
-    // анимация набора: по символу, весь текст не дольше ~1.6 с; длинное — кусками
+    // typing animation: char by char, the whole text within ~1.6 s; long text goes in chunks
     const chunk = live() ? Math.max(1, Math.ceil(text.length / 60)) : text.length || 1;
     const delay = live() ? Math.max(8, Math.min(45, 1600 / Math.max(1, text.length / chunk))) : 0;
     for (let i = 0; i < text.length; i += chunk) {
@@ -330,13 +330,13 @@
       const m = {};
       if (part.length === 1 && part !== "\n") key(el, "keydown", part, m);
       if (part === "\n") { await press(el, "Enter", {}); }
-      else if (!insert(el, part)) throw new Error(`в ${describe(el)} нельзя ввести текст — сначала кликните в поле`);
+      else if (!insert(el, part)) throw new Error(`can't type into ${describe(el)} — click the field first`);
       if (part.length === 1) key(el, "keyup", part, m);
       if (delay) await sleep(delay);
     }
     ov.verb(null);
     ov.unhighlight();
-    return `ввёл ${text.length} симв. в ${describe(el)}`;
+    return `typed ${text.length} chars into ${describe(el)}`;
   }
 
   const KEYMAP = { return: "Enter", enter: "Enter", esc: "Escape", escape: "Escape", tab: "Tab", backspace: "Backspace",
@@ -396,10 +396,10 @@
         if (live()) await sleep(30);
       }
     }
-    return `нажал ${a.text}${a.repeat > 1 ? " ×" + a.repeat : ""}`;
+    return `pressed ${a.text}${a.repeat > 1 ? " ×" + a.repeat : ""}`;
   }
 
-  // ---------------- прокрутка ----------------
+  // ---------------- scrolling ----------------
   function scroller(el) {
     for (let e = el; e && e !== document.documentElement; e = e.parentElement || e.getRootNode()?.host) {
       if (!(e instanceof Element)) break;
@@ -423,7 +423,7 @@
     sc.scrollBy({ left: dx, top: dy, behavior: live() ? "smooth" : "instant" });
     if (live()) await sleep(360);
     const moved = sc.scrollTop !== before[1] || sc.scrollLeft !== before[0];
-    return moved ? `прокрутил ${d} на ${n}px (${sc === document.scrollingElement ? "страница" : describe(sc)})` : `прокрутка ${d}: дальше некуда`;
+    return moved ? `scrolled ${d} by ${n}px (${sc === document.scrollingElement ? "page" : describe(sc)})` : `scroll ${d}: already at the end`;
   }
 
   async function scrollTo(a) {
@@ -433,7 +433,7 @@
     const r = el.getBoundingClientRect();
     await ov.moveTo(r.left + r.width / 2, r.top + r.height / 2);
     ov.highlight(r);
-    return `показал ${describe(el)}`;
+    return `scrolled ${describe(el)} into view`;
   }
 
   async function drag(a) {
@@ -459,10 +459,10 @@
       src.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: dt, clientX: x, clientY: y })); }
     mouse(dst, "pointerup", x, y); mouse(dst, "mouseup", x, y);
     ov.verb(null);
-    return `перетащил ${describe(src)} → ${describe(dst)}`;
+    return `dragged ${describe(src)} → ${describe(dst)}`;
   }
 
-  // ---------------- формы ----------------
+  // ---------------- forms ----------------
   async function formInput(a) {
     const el = getRef(a.ref);
     const r = el.getBoundingClientRect();
@@ -475,14 +475,14 @@
       const want = String(v);
       const opt = [...el.options].find((o) => o.value === want) || [...el.options].find((o) => o.textContent.trim() === want)
         || [...el.options].find((o) => o.textContent.toLowerCase().includes(want.toLowerCase()));
-      if (!opt) throw new Error(`нет варианта «${want}»: ${[...el.options].map((o) => o.textContent.trim()).slice(0, 30).join(" | ")}`);
+      if (!opt) throw new Error(`no option "${want}": ${[...el.options].map((o) => o.textContent.trim()).slice(0, 30).join(" | ")}`);
       el.value = opt.value; fire();
-      return `выбрал «${opt.textContent.trim()}» в ${describe(el)}`;
+      return `selected "${opt.textContent.trim()}" in ${describe(el)}`;
     }
     if (el.type === "checkbox" || el.type === "radio") {
       const want = v === true || v === "true" || v === 1 || v === "on";
       if (el.checked !== want) el.click();
-      return `${describe(el)}: ${el.checked ? "отмечен" : "снят"}`;
+      return `${describe(el)}: ${el.checked ? "checked" : "unchecked"}`;
     }
     if ("value" in el && el.localName !== "button") {
       el.focus({ preventScroll: true });
@@ -490,17 +490,17 @@
       Object.getOwnPropertyDescriptor(proto, "value").set.call(el, String(v));
       fire();
       ov.fieldType(r, el.type === "password" ? "•".repeat(Math.min(24, String(v).length)) : String(v));
-      return `заполнил ${describe(el)}`;
+      return `filled ${describe(el)}`;
     }
     if (el.isContentEditable) {
       el.focus(); document.execCommand("selectAll"); document.execCommand("insertText", false, String(v));
-      return `заполнил ${describe(el)}`;
+      return `filled ${describe(el)}`;
     }
-    throw new Error(`${describe(el)} — не поле формы`);
+    throw new Error(`${describe(el)} is not a form field`);
   }
 
   // ---------------- JS ----------------
-  // элементы, которые скрипт изменил: собираем мутации на время выполнения (кроме нашего слоя)
+  // elements the script changed: collect mutations while it runs (excluding our overlay)
   function watchChanges() {
     const set = new Set();
     const mo = new MutationObserver((list) => {
@@ -514,7 +514,7 @@
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     return () => {
       mo.disconnect();
-      // самые мелкие видимые: родитель не нужен, если изменился и его ребёнок
+      // smallest visible ones: skip a parent if its child changed too
       const els = [...set].filter((e) => e.isConnected && ![...set].some((o) => o !== e && e.contains(o)));
       return els.map((e) => e.getBoundingClientRect())
         .filter((r) => r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
@@ -529,13 +529,13 @@
     let out, ok = true;
     try { out = await execJsRaw(a); } catch (e) { ok = false; out = String(e?.message || e); }
     const rects = stop();
-    ov.codeEnd(out.replace(/^\(в песочнице расширения[^\n]*\n/, ""), ok);
+    ov.codeEnd(out.replace(/^\(ran in the extension sandbox[^\n]*\n/, ""), ok);
     for (const r of rects) ov.halftone(r, "press");
-    // вернул элемент — стрелка к нему, растр по нему
+    // returned an element — move the arrow to it and draw the halftone over it
     const w = window.wrappedJSObject;
     let node = null;
     try { node = w.__cfzLast || window.__cfzLast || null; } catch (e) { node = null; }
-    try { delete w.__cfzLast; } catch (e) { /* нет */ }
+    try { delete w.__cfzLast; } catch (e) { /* not set */ }
     window.__cfzLast = undefined;
     if (node) {
       const el = node.nodeType === 1 ? node : node.parentElement;
@@ -553,7 +553,7 @@
   async function execJsRaw({ text }) {
     const code = String(text || "");
     const w = window.wrappedJSObject;
-    // сначала в мире страницы (её переменные видны); если CSP запрещает eval — в песочнице content-скрипта
+    // first in the page world (its variables are visible); if the page CSP blocks eval — in the content-script sandbox
     const runner = `(async () => { const __c = ${JSON.stringify(code)}; let v;
       try { v = (0, eval)(__c); } catch (e) {
         if (e instanceof SyntaxError && /await|return/.test(__c)) v = (0, eval)("(async () => {\\n" + __c + "\\n})()"); else throw e; }
@@ -567,18 +567,18 @@
       const msg = String(e?.message || e);
       if (!/eval|Content Security|CSP|call to eval/i.test(msg)) throw new Error(msg);
       const v = await (0, eval)(runner);
-      return "(в песочнице расширения: CSP страницы запрещает eval)\n" + v;
+      return "(ran in the extension sandbox: the page CSP blocks eval)\n" + v;
     }
   }
 
-  // чтение страницы: волна растра по окну от стрелки и плашка «reading»
+  // page reading: a halftone wave across the viewport from the arrow, plus the "reading" label
   function reading(out) {
     if (ov.pos) ov.verb("reading");
     ov.halftone({ left: 0, top: 0, width: innerWidth, height: innerHeight }, "read", ov.pos);
     return out;
   }
 
-  // найденное find — растр по самим элементам (видимые, до 6)
+  // find results — halftone over the elements themselves (visible ones, up to 6)
   function flashRefs(out) {
     const refs = [...String(out).matchAll(/\[(ref_\d+)\]/g)].map((m) => m[1]).slice(0, 12);
     let n = 0;
@@ -591,7 +591,7 @@
     }
   }
 
-  // ---------------- маршрутизатор ----------------
+  // ---------------- router ----------------
   const ACTIONS = {
     read_page: (a) => reading(readPage(a)), get_page_text: (a) => reading(pageText(a)),
     find: (a) => { const out = find(a); reading(out); flashRefs(out); return out; },
@@ -601,7 +601,7 @@
     thinking: ({ text, ms }) => { ov.thinking(text, ms || 0); return "ok"; },
     capture: async ({ on }) => {
       await ov.hideForCapture(on);
-      // снимок уже сделан — теперь волна «смотрю» (в кадр не попадает)
+      // the screenshot is taken — now the "look" wave (stays out of the frame)
       if (!on) ov.halftone({ left: 0, top: 0, width: innerWidth, height: innerHeight }, "look", ov.pos);
       return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio };
     },
@@ -613,7 +613,7 @@
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg || msg.cfz !== 1) return;
     const f = ACTIONS[msg.action];
-    if (!f) return Promise.resolve({ error: "нет действия " + msg.action });
+    if (!f) return Promise.resolve({ error: "unknown action " + msg.action });
     if (msg.style && msg.style !== ov.style) ov.setStyle(msg.style);
     return (async () => {
       try { return { result: await f(msg.args || {}), pos: ov.pos }; } catch (e) { return { error: String(e?.message || e), pos: ov.pos }; }
