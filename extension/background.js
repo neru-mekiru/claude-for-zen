@@ -33,7 +33,7 @@ function connect() {
 }
 
 function badge(on) {
-  browser.browserAction.setTitle({ title: on ? "Wisp: Claude подключён" : "Wisp: нет связи с хостом" });
+  browser.browserAction.setTitle({ title: on ? "Claude for Zen: подключён" : "Claude for Zen: нет связи с хостом" });
   browser.browserAction.setBadgeText({ text: on ? "" : "!" });
   browser.browserAction.setBadgeBackgroundColor({ color: "#c4633f" });
 }

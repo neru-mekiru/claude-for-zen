@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sign.sh — подписать Wisp на addons.mozilla.org как НЕОПУБЛИКОВАННОЕ (unlisted): в каталоге его не будет,
+# sign.sh — подписать Claude for Zen на addons.mozilla.org как НЕОПУБЛИКОВАННОЕ (unlisted): в каталоге его не будет,
 # Mozilla только автоматически проверяет код и ставит подпись. Бесплатно. Ключи — ~/.config/wisp/amo.env
 # (WEB_EXT_API_KEY = JWT issuer, WEB_EXT_API_SECRET = JWT secret; addons.mozilla.org/developers/addon/api/key/).
 # Каждая подпись — новая версия: перед повторным запуском поднять "version" в extension/manifest.json.

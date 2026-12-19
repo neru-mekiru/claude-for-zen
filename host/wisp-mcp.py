@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP-сервер «zen» (Wisp): Claude управляет браузером Zen пользователя через расширение Wisp.
+"""MCP-сервер «claude-for-zen» (Claude for Zen, бывш. Wisp): Claude управляет браузером Zen пользователя через своё расширение.
 
 Расширение рисует свою стрелку Claude поверх страницы (волна клика, подсветка, пилюля «думаю…»), настоящий курсор
 и фокус пользователя не трогаются; новые вкладки открываются в фоне. Связь: этот процесс → unix-сокет
@@ -154,7 +154,7 @@ def call(tool, args, timeout=90):
     try:
         s.connect(SOCK)
     except OSError:
-        raise RuntimeError("нет связи с Zen: браузер закрыт или расширение Wisp выключено (сокет " + SOCK + ")")
+        raise RuntimeError("нет связи с Zen: браузер закрыт или расширение Claude for Zen выключено (сокет " + SOCK + ")")
     with s:
         s.sendall((json.dumps({"tool": tool, "args": args, "timeout": timeout}, ensure_ascii=False) + "\n").encode())
         buf = b""
@@ -183,8 +183,8 @@ def handle(msg):
     meth, i, p = msg.get("method"), msg.get("id"), msg.get("params") or {}
     if meth == "initialize":
         return reply(i, {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
-                         "serverInfo": {"name": "zen", "version": "0.1.0", "icons": SERVER_ICONS},
-                         "instructions": "Браузер Zen пользователя через расширение Wisp. Быстро, как Skydive: цепочку шагов — одним batch (observe=true вернёт, что изменилось на странице), без лишних ходов. Начинай с tabs_context; свою работу веди в вкладке из tabs_create (она в фоне). "
+                         "serverInfo": {"name": "claude-for-zen", "title": "Claude for Zen", "version": "0.2.0", "icons": SERVER_ICONS},
+                         "instructions": "Claude for Zen — браузер Zen пользователя через своё расширение. Быстро, как Skydive: цепочку шагов — одним batch (observe=true вернёт, что изменилось на странице), без лишних ходов. Начинай с tabs_context; свою работу веди в вкладке из tabs_create (она в фоне). "
                                          "В каждом действии передавай thought — короткую фразу, что делаешь: пользователь видит её поверх страницы. "
                                          "Экономь токены: читай страницу через get_page_text / read_page(filter=interactive) / find и действуй по ref (computer с ref, form_input) — screenshot только когда важен вид. "
                                          "Координаты — в пикселях последнего screenshot; ref — из read_page/find."})

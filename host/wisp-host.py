@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wisp-host — native messaging хост расширения Wisp. Его запускает сам Zen (runtime.connectNative("wisp")),
+"""wisp-host — native messaging хост расширения Claude for Zen (бывш. Wisp). Его запускает сам Zen (runtime.connectNative("wisp")),
 живёт, пока открыт браузер. Слушает unix-сокет $XDG_RUNTIME_DIR/wisp/zen.sock: MCP-серверы (wisp-mcp.py,
 по одному на сессию Claude) пишут туда запрос строкой JSON {tool, args}, хост пересылает его расширению
 и возвращает ответ той же строкой. Без зависимостей.
