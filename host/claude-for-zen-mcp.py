@@ -20,6 +20,68 @@ TAB = {"tabId": {"type": "integer", "description": "Вкладка (id из tabs
 
 SERVER_ICONS = [{"src": "data:image/png;base64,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", "mimeType": "image/png", "sizes": ["64x64"]}]
 
+# Стоп (Super+Esc → claude-hand-stop, общий с Claude Hand): текущий batch обрывается, новые действия 20 с — отказ
+STOP_FILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "claude-hand", "stop")
+READ_ONLY = {"tabs_context", "read_page", "find", "get_page_text"}
+CALL = {"t": 0.0}
+
+
+def check_stop():
+    import time
+    try:
+        ts = float(open(STOP_FILE).read().strip())
+    except (OSError, ValueError):
+        return
+    if ts > CALL["t"] or time.time() - ts < 20:
+        raise RuntimeError("пользователь нажал стоп (Super+Esc): действия остановлены. Не продолжай сам — спроси пользователя")
+
+
+# Пауза перед необратимым (как у Skydive): клик по ref кнопки «Отправить/Удалить/Оплатить…» — сначала обратный
+# отсчёт пилюлей поверх страницы, Super+Esc за это время отменяет. Секунды — ~/.config/hand/review (3; 0 — выкл.).
+import re as _re
+IRREVERSIBLE = _re.compile(r"^(send|send message|submit|post|publish|delete|delete forever|empty trash|pay|pay now|buy|"
+                           r"buy now|place order|confirm|transfer|отправить|опубликовать|удалить|удалить навсегда|"
+                           r"очистить корзину|оплатить|купить|заказать|оформить заказ|подтвердить|перевести)\b", _re.I)
+
+
+def review(name, args):
+    import time
+    if name != "computer" or args.get("action") not in ("left_click", "double_click", "triple_click") or not args.get("ref"):
+        return
+    try:
+        secs = max(0.0, min(15.0, float(open(os.path.expanduser("~/.config/hand/review")).read().strip())))
+    except (OSError, ValueError):
+        secs = 3.0
+    if secs <= 0:
+        return
+    q = {"ref_id": args["ref"], "max_chars": 400}
+    if args.get("tabId") is not None:
+        q["tabId"] = args["tabId"]
+    try:
+        first = (call("read_page", q, timeout=10).get("text") or "").splitlines()[0]
+    except Exception:  # noqa: BLE001
+        return
+    m = _re.search(r'"([^"]+)"', first)
+    label = (m.group(1) if m else "").strip()
+    if not label or not IRREVERSIBLE.match(label):
+        return
+    end, shown = time.time() + secs, None
+    while time.time() < end:
+        n = int(end - time.time()) + 1
+        if n != shown:
+            t = {"text": f"«{label[:24]}» через {n} с — Super+Esc отменит", "ms": 1500}
+            if args.get("tabId") is not None:
+                t["tabId"] = args["tabId"]
+            try:
+                call("thinking", t, timeout=5)
+            except Exception:  # noqa: BLE001
+                pass
+            shown = n
+        check_stop()
+        time.sleep(0.1)
+    check_stop()
+
+
 def obj(props, req=()):
     return {"type": "object", "properties": props, "required": list(req)}
 
@@ -107,10 +169,17 @@ def batch(args):
         if name not in NAMES or name == "batch":
             texts.append(f"{i}. {name}: нет такого инструмента — остановлено")
             break
+        if name not in READ_ONLY:
+            try:
+                check_stop()
+            except RuntimeError as e:
+                texts.append(f"{i}. {e}")
+                break
         if args.get("observe") and base is None and name not in NAV:
             base = _page_lines(a.get("tabId", tab)) or []
         ts = time.time()
         try:
+            review(name, a)
             r = call(name, a, timeout=120 if name == "navigate" else 90)
         except Exception as e:  # noqa: BLE001
             texts.append(f"{i}. {name}: ОШИБКА {e}")
@@ -195,6 +264,12 @@ def handle(msg):
         if name not in NAMES:
             return reply(i, error={"code": -32602, "message": f"нет инструмента {name}"})
         try:
+            import time
+            CALL["t"] = time.time()
+            if name not in READ_ONLY and not (name == "computer" and args.get("action") in ("screenshot", "zoom", "wait")):
+                check_stop()
+            if name != "batch":
+                review(name, args)
             r = batch(args) if name == "batch" else call(name, args, timeout=120 if name == "navigate" else 90)
             content = [{"type": "text", "text": r.get("text", "")}]
             for im in r.get("images") or []:
