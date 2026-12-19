@@ -1,8 +1,8 @@
-// background.js — мост: native messaging ⇄ вкладки Zen. Запросы приходят от wisp-host.py (его запускает сам Zen),
-// тот принимает их от MCP-сервера wisp-mcp.py через unix-сокет. Ответ: {id, result} или {id, error}, картинки — base64.
+// background.js — мост: native messaging ⇄ вкладки Zen. Запросы приходят от claude-for-zen-host.py (его запускает сам Zen),
+// тот принимает их от MCP-сервера claude-for-zen-mcp.py через unix-сокет. Ответ: {id, result} или {id, error}, картинки — base64.
 "use strict";
 
-const HOST = "wisp";
+const HOST = "claude_for_zen";
 let port = null;
 let retry = 1000;
 let current = null;                       // вкладка, в которой Claude работает сейчас
@@ -17,12 +17,12 @@ function connect() {
   try {
     port = browser.runtime.connectNative(HOST);
   } catch (e) {
-    console.warn("wisp: connectNative", e);
+    console.warn("claude-for-zen: connectNative", e);
     return setTimeout(connect, (retry = Math.min(retry * 2, 30000)));
   }
   port.onMessage.addListener(onRequest);
   port.onDisconnect.addListener((p) => {
-    console.warn("wisp: host отключился", p.error || browser.runtime.lastError);
+    console.warn("claude-for-zen: host отключился", p.error || browser.runtime.lastError);
     port = null;
     badge(false);
     setTimeout(connect, (retry = Math.min(retry * 2, 30000)));
@@ -46,7 +46,7 @@ async function onRequest(msg) {
   } catch (e) {
     out = { id: msg.id, error: String(e?.message || e) };
   }
-  try { port?.postMessage(out); } catch (e) { console.warn("wisp: ответ не ушёл", e); }
+  try { port?.postMessage(out); } catch (e) { console.warn("claude-for-zen: ответ не ушёл", e); }
 }
 
 // ---------------- вкладки ----------------
@@ -67,7 +67,7 @@ const restricted = (url) => !/^(https?|file):/.test(url || "") || /^https:\/\/(a
 
 async function toPage(tab, action, args = {}) {
   if (restricted(tab.url)) throw new Error(`страница ${tab.url} закрыта для расширений (about:, addons.mozilla.org…) — откройте обычный сайт`);
-  const msg = { wisp: 1, action, args, style };
+  const msg = { cfz: 1, action, args, style };
   let r;
   try {
     r = await browser.tabs.sendMessage(tab.id, msg, { frameId: 0 });

@@ -2,9 +2,9 @@
 // плашка «Claude · действие», волна клика, подсветка элемента, пилюля «думаю…» с мыслью, набор текста.
 // Настоящий курсор и фокус пользователя не трогаются: слой — pointer-events: none, в закрытом shadow root.
 // Всё движение — transform/opacity через Web Animations (композитор), без on/off-скачков.
-// Три стиля на выбор: hand | expressive | glow (window.__wispStyle или setStyle()).
+// Три стиля на выбор: hand | expressive | glow (window.__cfzStyle или setStyle()).
 (() => {
-  if (window.__wispOverlay) return;
+  if (window.__cfzOverlay) return;
 
   const TINT = "#c4633f";
   const EMPH = "cubic-bezier(0.2, 0, 0, 1)";          // M3 emphasized
@@ -13,7 +13,7 @@
   const SPRING = "cubic-bezier(0.34, 1.45, 0.64, 1)"; // пружина с перелётом (expressive spatial)
   const CURSOR = (typeof browser !== "undefined" && browser.runtime?.getURL)
     ? browser.runtime.getURL("icons/cursor-claude.png")
-    : (window.__wispCursorUrl || "icons/cursor-claude.png");
+    : (window.__cfzCursorUrl || "icons/cursor-claude.png");
 
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const live = () => !document.hidden && !reduced();     // в фоновой вкладке анимации не крутятся — сразу к итогу
@@ -88,7 +88,7 @@
 
   class Overlay {
     constructor() {
-      this.style = window.__wispStyle || "hand";
+      this.style = window.__cfzStyle || "hand";
       this.pos = null;                 // где стрелка (координаты окна)
       this.shown = false;
       this.idleT = 0;
@@ -98,7 +98,7 @@
 
     mount() {
       if (this.host?.isConnected) return;
-      this.host = document.createElement("wisp-overlay");
+      this.host = document.createElement("cfz-overlay");
       this.host.setAttribute("aria-hidden", "true");
       const sr = this.host.attachShadow({ mode: "closed" });
       sr.innerHTML = `<style>${CSS}</style><div class="root">
@@ -118,7 +118,7 @@
       this.applyStyle();
     }
 
-    setStyle(s) { this.style = s; window.__wispStyle = s; if (this.host) this.applyStyle(); }
+    setStyle(s) { this.style = s; window.__cfzStyle = s; if (this.host) this.applyStyle(); }
 
     applyStyle() {
       this.hl.className = "hl " + this.style;
@@ -451,7 +451,7 @@
 
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 
-  window.__wispOverlay = new Overlay();
-  window.__wispSleep = sleep;
-  window.__wispLive = live;
+  window.__cfzOverlay = new Overlay();
+  window.__cfzSleep = sleep;
+  window.__cfzLive = live;
 })();

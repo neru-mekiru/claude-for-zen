@@ -1,11 +1,11 @@
 // content.js — руки Claude внутри страницы: дерево доступности с ref, поиск, текст, клики/ввод/клавиши/прокрутка,
 // заполнение форм и JS. События синтетические (isTrusted=false): настоящий курсор и фокус окна пользователя не трогаются.
 (() => {
-  if (window.__wispContent) return;
-  window.__wispContent = true;
-  const ov = window.__wispOverlay;
-  const sleep = window.__wispSleep;
-  const live = window.__wispLive;
+  if (window.__cfzContent) return;
+  window.__cfzContent = true;
+  const ov = window.__cfzOverlay;
+  const sleep = window.__cfzSleep;
+  const live = window.__cfzLive;
 
   // ---------------- ref ----------------
   const refOf = new WeakMap();
@@ -506,8 +506,8 @@
     const mo = new MutationObserver((list) => {
       for (const m of list) {
         let el = m.type === "characterData" ? m.target.parentElement : m.target;
-        if (!el || el.nodeType !== 1 || el.localName === "wisp-overlay") continue;
-        if (m.type === "childList") for (const n of m.addedNodes) if (n.nodeType === 1 && n.localName !== "wisp-overlay") set.add(n);
+        if (!el || el.nodeType !== 1 || el.localName === "cfz-overlay") continue;
+        if (m.type === "childList") for (const n of m.addedNodes) if (n.nodeType === 1 && n.localName !== "cfz-overlay") set.add(n);
         set.add(el);
       }
     });
@@ -534,9 +534,9 @@
     // вернул элемент — стрелка к нему, растр по нему
     const w = window.wrappedJSObject;
     let node = null;
-    try { node = w.__wispLast || window.__wispLast || null; } catch (e) { node = null; }
-    try { delete w.__wispLast; } catch (e) { /* нет */ }
-    window.__wispLast = undefined;
+    try { node = w.__cfzLast || window.__cfzLast || null; } catch (e) { node = null; }
+    try { delete w.__cfzLast; } catch (e) { /* нет */ }
+    window.__cfzLast = undefined;
     if (node) {
       const el = node.nodeType === 1 ? node : node.parentElement;
       const r = el?.getBoundingClientRect?.();
@@ -558,7 +558,7 @@
       try { v = (0, eval)(__c); } catch (e) {
         if (e instanceof SyntaxError && /await|return/.test(__c)) v = (0, eval)("(async () => {\\n" + __c + "\\n})()"); else throw e; }
       v = await v;
-      if (v instanceof Node) { window.__wispLast = v; return "<" + (v.nodeName || "").toLowerCase() + ">"; }
+      if (v instanceof Node) { window.__cfzLast = v; return "<" + (v.nodeName || "").toLowerCase() + ">"; }
       try { const s = JSON.stringify(v === undefined ? null : v, null, 1); return s === undefined ? String(v) : s; } catch (e) { return String(v); } })()`;
     try {
       const p = w.eval(runner);
@@ -611,7 +611,7 @@
   };
 
   browser.runtime.onMessage.addListener((msg) => {
-    if (!msg || msg.wisp !== 1) return;
+    if (!msg || msg.cfz !== 1) return;
     const f = ACTIONS[msg.action];
     if (!f) return Promise.resolve({ error: "нет действия " + msg.action });
     if (msg.style && msg.style !== ov.style) ov.setStyle(msg.style);

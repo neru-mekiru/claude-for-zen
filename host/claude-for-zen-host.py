@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""wisp-host — native messaging хост расширения Claude for Zen (бывш. Wisp). Его запускает сам Zen (runtime.connectNative("wisp")),
-живёт, пока открыт браузер. Слушает unix-сокет $XDG_RUNTIME_DIR/wisp/zen.sock: MCP-серверы (wisp-mcp.py,
+"""claude-for-zen-host — native messaging хост расширения Claude for Zen (бывш. Wisp). Его запускает сам Zen (runtime.connectNative("claude_for_zen")),
+живёт, пока открыт браузер. Слушает unix-сокет $XDG_RUNTIME_DIR/claude-for-zen/zen.sock: MCP-серверы (claude-for-zen-mcp.py,
 по одному на сессию Claude) пишут туда запрос строкой JSON {tool, args}, хост пересылает его расширению
 и возвращает ответ той же строкой. Без зависимостей.
 """
@@ -12,7 +12,7 @@ import struct
 import sys
 import threading
 
-RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "wisp")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "claude-for-zen")
 SOCK = os.path.join(RUN, "zen.sock")
 IN, OUT = sys.stdin.buffer, sys.stdout.buffer
 lock = threading.Lock()
@@ -22,7 +22,7 @@ state = {"version": None}
 
 
 def log(*a):
-    print("wisp-host:", *a, file=sys.stderr, flush=True)
+    print("claude-for-zen-host:", *a, file=sys.stderr, flush=True)
 
 
 def send_ext(obj):

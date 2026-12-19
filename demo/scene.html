@@ -21,12 +21,12 @@ body.dark .bar,body.dark input,body.dark .res div{background:#2a2421;color:#eee}
 <div class=row><input id=q placeholder="блюдо или продукт"><button id=go>Найти</button></div>
 <div class=res id=res><div>Шакшука с фетой — 25 мин</div><div>Паста с томатами — 20 мин</div><div>Суп с чечевицей — 40 мин</div></div></div>
 <script>
-const P=new URLSearchParams(location.search); window.__wispStyle=P.get('style')||'expressive'; window.__wispCursorUrl='../extension/icons/cursor-claude.png';
+const P=new URLSearchParams(location.search); window.__cfzStyle=P.get('style')||'expressive'; window.__cfzCursorUrl='../extension/icons/cursor-claude.png';
 if(P.get('dark'))document.body.classList.add('dark');
 </script>
 <script>document.write('<script src="../extension/overlay.js?v='+Date.now()+'"><\/script>')</script>
 <script>
-const ov=window.__wispOverlay, S=ms=>new Promise(r=>setTimeout(r,ms));
+const ov=window.__cfzOverlay, S=ms=>new Promise(r=>setTimeout(r,ms));
 const c=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r]};
 async function loop(){
   for(;;){

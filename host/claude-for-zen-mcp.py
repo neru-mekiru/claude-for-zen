@@ -3,14 +3,14 @@
 
 Расширение рисует свою стрелку Claude поверх страницы (волна клика, подсветка, пилюля «думаю…»), настоящий курсор
 и фокус пользователя не трогаются; новые вкладки открываются в фоне. Связь: этот процесс → unix-сокет
-$XDG_RUNTIME_DIR/wisp/zen.sock → wisp-host.py (его запускает Zen) → расширение. JSON-RPC 2.0 по stdio, без зависимостей.
+$XDG_RUNTIME_DIR/claude-for-zen/zen.sock → claude-for-zen-host.py (его запускает Zen) → расширение. JSON-RPC 2.0 по stdio, без зависимостей.
 """
 import json
 import os
 import socket
 import sys
 
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "wisp", "zen.sock")
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "claude-for-zen", "zen.sock")
 OUT = sys.stdout
 sys.stdout = sys.stderr
 
@@ -216,7 +216,7 @@ def main():
         try:
             handle(json.loads(line))
         except Exception as e:  # noqa: BLE001
-            print("wisp-mcp:", e, file=sys.stderr)
+            print("claude-for-zen-mcp:", e, file=sys.stderr)
 
 
 if __name__ == "__main__":

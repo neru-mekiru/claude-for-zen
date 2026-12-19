@@ -1,11 +1,11 @@
 {
   "manifest_version": 2,
   "name": "Claude for Zen",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Claude в Zen: вкладки, чтение страницы, клики, ввод, снимки — со своим курсором поверх страницы. Мост к MCP через native messaging.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "wisp@mekiru.xyz",
+      "id": "claude-for-zen@mekiru.xyz",
       "strict_min_version": "115.0",
       "data_collection_permissions": {
         "required": [
